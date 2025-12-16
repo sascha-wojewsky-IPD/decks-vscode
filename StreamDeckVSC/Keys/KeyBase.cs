@@ -4,7 +4,7 @@ using StreamDeckVSC.Settings;
 
 namespace StreamDeckVSC.Keys
 {
-    public abstract class KeyBase<T> : PluginBase where T : KeySettings, new()
+    public abstract class KeyBase<T> : KeypadBase where T : KeySettings, new()
     {
         protected PluginSettings pluginSettings;
         protected T settings;

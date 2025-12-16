@@ -1,51 +1,57 @@
-$binPath = ".\StreamDeckVSC/bin/Release/netcoreapp3.1"
+$binPath = ".\StreamDeckVSC/bin/Release/net8.0"
 $identifier = "com.nicollasr.streamdeckvsc"
 $pluginName = "$identifier.sdPlugin"
+$tempPluginPath = "$binPath\$pluginName"
 
-function clean($target) {
-    dotnet clean -c Release -r $target
-
-    if($target -eq "osx-x64") {
-        Remove-Item ".\$identifier.mac.streamDeckPlugin" -Force
-    } else {
-        Remove-Item ".\$identifier.streamDeckPlugin" -Force
-    }
+function clean() {
+    Remove-Item ".\$identifier.streamDeckPlugin" -Force -ErrorAction SilentlyContinue
+    Remove-Item $tempPluginPath -Force -Recurse -ErrorAction SilentlyContinue
 }
 
 function build($target) {
-    clean $target
+    dotnet clean -c Release -r $target
     dotnet build -c Release -r $target
 }
 
-function pack($target) {
-    updateManifest $target
+function createUnifiedPlugin() {
+    # Create plugin directory structure
+    New-Item -ItemType Directory -Path $tempPluginPath -Force | Out-Null
 
-    $desiredPluginName = $pluginName
+    # Copy Windows executable
+    $winPath = "$binPath\win-x64"
+    Copy-Item "$winPath\com.nicollasr.streamdeckvsc.exe" -Destination $tempPluginPath -Force
 
-    if($target -eq "osx-x64") {
-        $desiredPluginName = $desiredPluginName -replace "$identifier","$identifier.mac"
+    # Copy macOS executable
+    $macPath = "$binPath\osx-x64"
+    Copy-Item "$macPath\com.nicollasr.streamdeckvsc" -Destination $tempPluginPath -Force
+
+    # Copy all other files from Windows build (manifest, PropertyInspector, Images, etc.)
+    Get-ChildItem $winPath -Exclude "*.exe","*.dll","*.pdb","*.json","*.xml" -Recurse | ForEach-Object {
+        $dest = $_.FullName.Replace($winPath, $tempPluginPath)
+        $destDir = Split-Path $dest -Parent
+        if (!(Test-Path $destDir)) {
+            New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+        }
+        Copy-Item $_.FullName -Destination $dest -Force
     }
 
-    Rename-Item "$binPath/$target" "$desiredPluginName"
-
-    .\tools\DistributionTool.exe -b -i "$binPath\$desiredPluginName" -o "$PSScriptRoot"
-
-    Remove-Item "$binPath/$desiredPluginName" -Force -Recurse
+    # Copy manifest, PropertyInspector, Images directories
+    Copy-Item "$winPath\manifest.json" -Destination $tempPluginPath -Force
+    Copy-Item "$winPath\PropertyInspector" -Destination $tempPluginPath -Recurse -Force -ErrorAction SilentlyContinue
+    Copy-Item "$winPath\Images" -Destination $tempPluginPath -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-function updateManifest($target) {
-    if ($target -eq "osx-x64") {
-        $manifestPath = "$binPath/$target/manifest.json"
-
-        $manifest = Get-Content $manifestPath -raw | ConvertFrom-Json
-        $manifest.OS[0].Platform = "mac"
-        $manifest.OS[0].MinimumVersion = "10.11"
-
-        $manifest | ConvertTo-Json -Depth 32 -Compress | Set-Content $manifestPath
-    }
+function pack() {
+    .\tools\DistributionTool.exe -b -i $tempPluginPath -o "$PSScriptRoot"
 }
 
-foreach ($target in "win10-x64", "osx-x64") {
+clean
+
+foreach ($target in "win-x64", "osx-x64") {
     build $target
-    pack $target
 }
+
+createUnifiedPlugin
+pack
+
+Remove-Item $tempPluginPath -Force -Recurse

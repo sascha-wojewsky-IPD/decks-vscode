@@ -81,7 +81,8 @@
   ],
   "SDKVersion": 2,
   "Author": "Nicollas R.",
-  "CodePath": "com.nicollasr.streamdeckvsc",
+  "CodePathWin": "com.nicollasr.streamdeckvsc.exe",
+  "CodePathMac": "com.nicollasr.streamdeckvsc",
   "Description": "Enables Stream Deck integration with Visual Studio Code. This plugin requires Visual Studio Code extension `Stream Deck for Visual Studio Code`.",
   "Name": "Visual Studio Code",
   "Icon": "Images/VisualStudioCode",
@@ -93,6 +94,10 @@
     {
       "Platform": "windows",
       "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "10.11"
     }
   ],
   "Software": {
